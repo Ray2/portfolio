@@ -11,6 +11,7 @@ export default function P5Background({ theme }) {
       return undefined;
     }
 
+    const container = containerRef.current;
     let instance;
     let removePointerListener;
     const scriptEl = document.querySelector(
@@ -167,14 +168,23 @@ export default function P5Background({ theme }) {
 
           for (let x = -p.width / 2 - margin; x < p.width / 2 + margin; x += spacing) {
             for (let z = -p.height / 2 - margin; z < p.height / 2 + margin; z += spacing) {
+              const rotatedX = x * cosineY + z * sineY;
+              const depthBeforeX = -x * sineY + z * cosineY;
+              // Keep a world-space buffer for cube corners, noise and pointer displacement.
+              const padding = 140;
+              const maxDepth = cameraZ - depthBeforeX * cosineX + padding;
+              if (
+                maxDepth <= 0 ||
+                Math.abs(rotatedX) > (p.width / 2) * maxDepth / cameraZ + padding ||
+                Math.abs(depthBeforeX * sineX) > (p.height / 2) * maxDepth / cameraZ + padding
+              ) continue;
+
               const n = p.noise(x * 0.01, z * 0.01, t);
               let displacedX = x;
               let displacedZ = z;
               let yOffset = p.map(n, 0, 1, -15, 15);
               let scatter = 0;
               let rotationScatter = 0;
-              const rotatedX = x * cosineY + z * sineY;
-              const depthBeforeX = -x * sineY + z * cosineY;
               const rotatedY =
                 yOffset * cosineX - depthBeforeX * sineX;
               const rotatedZ =
@@ -253,6 +263,7 @@ export default function P5Background({ theme }) {
               p.pop();
             }
           }
+          if (!container.hasAttribute("data-ready")) container.setAttribute("data-ready", "");
         };
       };
 
@@ -266,6 +277,7 @@ export default function P5Background({ theme }) {
     }
 
     return () => {
+      container.removeAttribute("data-ready");
       if (scriptEl) {
         scriptEl.removeEventListener("load", createSketch);
       }

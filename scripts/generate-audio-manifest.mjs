@@ -23,6 +23,19 @@ const albumTitleOverrides = {
   "twolittlestrawberries - album 0": "Two Little Strawberries — Album 0",
 };
 
+const disabledAlbumDirectories = new Set([
+  "elie b - 2023 album",
+  "prospect paradigm",
+  "ray - 2023 EP",
+  "ray - Ego Death 2025",
+  "ray - Return. 2026",
+  "ray - unreleased singles",
+  "ray 2016-2018",
+  "skulpt - the album",
+  "skulpt - the album (remixes)",
+  "twolittlestrawberries - album 0",
+]);
+
 const encodeObjectPath = (segments) =>
   segments.map((segment) => encodeURIComponent(segment)).join("/");
 
@@ -32,6 +45,7 @@ const directories = (await readdir(audioRoot, { withFileTypes: true }))
 
 const albums = await Promise.all(
   directories.map(async (directory, index) => {
+    const playbackEnabled = !disabledAlbumDirectories.has(directory.name);
     const tracks = (await readdir(path.join(audioRoot, directory.name), {
       withFileTypes: true,
     }))
@@ -44,11 +58,15 @@ const albums = await Promise.all(
       )
       .map((entry) => ({
         type: "audio",
-        title: entry.name.replace(/\.mp3$/i, ""),
-        src: `${publicBaseUrl}/${encodeObjectPath([
-          directory.name,
-          entry.name,
-        ])}`,
+        title: playbackEnabled ? entry.name.replace(/\.mp3$/i, "") : entry.name,
+        ...(playbackEnabled
+          ? {
+              src: `${publicBaseUrl}/${encodeObjectPath([
+                directory.name,
+                entry.name,
+              ])}`,
+            }
+          : {}),
       }));
 
     return {
@@ -63,6 +81,7 @@ const albums = await Promise.all(
       }.`,
       media: tracks,
       links: [],
+      ...(!playbackEnabled ? { playbackEnabled: false } : {}),
     };
   })
 );

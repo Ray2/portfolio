@@ -613,6 +613,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
     () => album?.media?.filter((media) => media.type === "audio") || [],
     [album]
   );
+  const playbackEnabled = album?.playbackEnabled !== false && tracks.some((track) => track.src);
   const [selectedTrackIndex, setSelectedTrackIndex] = useState(null);
   const [durations, setDurations] = useState({});
   const [isPlaying, setIsPlaying] = useState(false);
@@ -713,6 +714,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
       (async () => {
         for (let index = worker; index < tracks.length; index += 4) {
           if (cancelled) return;
+          if (!playbackEnabled || !tracks[index].src) continue;
           await readDuration(tracks[index], index);
         }
       })()
@@ -727,11 +729,11 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
       });
       probes.clear();
     };
-  }, [tracks]);
+  }, [tracks, playbackEnabled]);
 
   const playTrack = (index) => {
     const audio = audioRef.current;
-    if (!audio || !tracks[index]) return;
+    if (!playbackEnabled || !audio || !tracks[index]?.src) return;
 
     if (selectedTrackIndex !== index) {
       audio.src = tracks[index].src;
@@ -742,7 +744,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
 
   const togglePlayback = () => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!playbackEnabled || !audio) return;
     if (selectedTrackIndex === null) {
       if (tracks.length > 0) playTrack(0);
       return;
@@ -752,7 +754,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
   };
 
   const handleTrackEnd = () => {
-    if (selectedTrackIndex === null || tracks.length === 0) return;
+    if (!playbackEnabled || selectedTrackIndex === null || tracks.length === 0) return;
     if (repeatMode === "one") {
       const audio = audioRef.current;
       if (!audio) return;
@@ -773,7 +775,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
   };
 
   const skipTrack = (direction) => {
-    if (tracks.length === 0) return;
+    if (!playbackEnabled || tracks.length === 0) return;
     if (selectedTrackIndex === null) {
       playTrack(direction < 0 ? tracks.length - 1 : 0);
       return;
@@ -811,7 +813,9 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
                 className={`track-browser-row${
                   selectedTrackIndex === index ? " is-playing" : ""
                 }`}
-                key={track.src}
+                key={track.src || `${index}-${track.title}`}
+                disabled={!playbackEnabled || !track.src}
+                title={!playbackEnabled || !track.src ? "Playback unavailable" : undefined}
                 onClick={() => playTrack(index)}
               >
                 <span>{selectedTrackIndex === index ? "▶" : index + 1}</span>
@@ -842,6 +846,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
         <button
           type="button"
           className="footer-play-button"
+          disabled={!playbackEnabled}
           aria-label={isPlaying ? "Pause track" : "Play track"}
           onClick={togglePlayback}
         >
@@ -859,6 +864,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
             step="0.1"
             value={currentTime}
             aria-label="Track position"
+            disabled={!playbackEnabled}
             onChange={(event) => {
               const nextTime = Number(event.target.value);
               setCurrentTime(nextTime);
@@ -883,6 +889,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
             step="0.02"
             value={volume}
             aria-label="Volume"
+            disabled={!playbackEnabled}
             onChange={(event) => {
               const nextVolume = Number(event.target.value);
               setVolume(nextVolume);
@@ -894,6 +901,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
           <button
             type="button"
             aria-label="Previous track"
+            disabled={!playbackEnabled}
             title="Previous track"
             onClick={() => skipTrack(-1)}
           >
@@ -902,6 +910,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
           <button
             type="button"
             aria-label="Next track"
+            disabled={!playbackEnabled}
             title="Next track"
             onClick={() => skipTrack(1)}
           >
@@ -910,6 +919,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
           <button
             type="button"
             className={repeatMode !== "off" ? "is-active repeat-button" : "repeat-button"}
+            disabled={!playbackEnabled}
             aria-pressed={repeatMode !== "off"}
             aria-label={
               repeatMode === "off"
@@ -939,6 +949,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
             className={shuffleEnabled ? "is-active" : ""}
             aria-pressed={shuffleEnabled}
             aria-label="Shuffle tracks"
+            disabled={!playbackEnabled}
             title="Shuffle tracks"
             onClick={() => setShuffleEnabled((current) => !current)}
           >
@@ -2412,6 +2423,8 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .track-browser-row:hover{background:#d9ebf9}
 .track-browser-row.is-playing{background:#316ac5;color:#fff}
 .track-browser-row.is-playing>span{color:inherit}
+.track-browser-row:disabled{color:#858b91;cursor:not-allowed;background:transparent}
+.track-browser-row:disabled>span{color:inherit}
 .track-browser-row:focus-visible{position:relative;z-index:1;outline:2px solid #1f4e8c;outline-offset:-2px}
 .track-browser-empty{margin:0;padding:1rem;color:#60788d;text-align:center}
 .track-browser-player{display:none}
@@ -2436,6 +2449,7 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .playback-mode-controls button{min-width:0;height:20px;padding:0 3px;border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0;background:#c0c0c0;color:#111;font:700 8px/1 Tahoma,'Segoe UI',sans-serif;text-align:center;cursor:pointer}
 .playback-mode-controls button:active,.playback-mode-controls button.is-active{border-color:#404040 #fff #fff #404040;background:#a8a8a8;box-shadow:inset 1px 1px #808080}
 .playback-mode-controls button.is-active{color:#000080}
+.footer-playback-controls button:disabled,.footer-playback-controls input:disabled{opacity:.45;cursor:not-allowed}
 .playback-mode-controls .repeat-button{position:relative}
 .playback-mode-controls .repeat-button sup{position:absolute;top:2px;right:3px;font-size:7px;line-height:1}
 .playback-mode-controls .repeat-button svg{width:16px;height:16px;stroke-linecap:round;stroke-linejoin:round}
