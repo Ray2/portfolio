@@ -36,6 +36,10 @@ const disabledAlbumDirectories = new Set([
   "twolittlestrawberries - album 0",
 ]);
 
+const coverFiles = new Set(
+  await readdir(path.join(projectRoot, "public/album-art")).catch(() => [])
+);
+
 const encodeObjectPath = (segments) =>
   segments.map((segment) => encodeURIComponent(segment)).join("/");
 
@@ -69,11 +73,17 @@ const albums = await Promise.all(
           : {}),
       }));
 
+    const id = `local-album-${directory.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")}`;
+
     return {
-      id: `local-album-${directory.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")}`,
+      id,
+      ...(coverFiles.has(`${id}.webp`) ? { cover: `/album-art/${id}.webp` } : {}),
       title: albumTitleOverrides[directory.name] || directory.name,
+      ...(directory.name === "ray - AMOEBA [raw]「2020-2021」⟨sliced⟩"
+        ? { coverFlowStart: true }
+        : {}),
       coverStyle: "local-album",
       coverHue: (index * 31 + 188) % 360,
       description: `${tracks.length} streamed ${

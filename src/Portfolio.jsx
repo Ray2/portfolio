@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { portfolioData } from "./data/portfolioData";
 import headshotImage from "./rayheadshot.webp";
 import eternaLogo from "./eterna-logo.png";
@@ -33,7 +33,7 @@ export default function Portfolio() {
     return {
       ...portfolioData,
       sections: portfolioData.sections
-        .filter((section) => !nestedCourseSections.has(section.title))
+        .filter((section) => !section.hidden && !nestedCourseSections.has(section.title))
         .map((section) => ({
           ...section,
           items: section.items.map((item) =>
@@ -54,6 +54,7 @@ export default function Portfolio() {
         .find((section) => section.title === "Music")
         ?.items.find((item) => item.coverFlowStart)?.id || null
   );
+  const [musicCollapsed, setMusicCollapsed] = useState(true);
   const [canScrollDown, setCanScrollDown] = useState(false);
   const [activeNavSection, setActiveNavSection] = useState(
     data.sections[0]?.title || ""
@@ -198,14 +199,11 @@ export default function Portfolio() {
   const footerAlbum =
     musicSection?.items.find((item) => item.id === footerAlbumId) ||
     musicSection?.items[0];
+  const playback = useAlbumPlayback(footerAlbum);
   const handleSidebarMusicSelect = (itemId) => {
     setActiveItemId(itemId);
-    window.requestAnimationFrame(() => navigateToSection("Music"));
-  };
-
-  const handleFooterMusicSelect = (itemId) => {
-    setActiveItemId(itemId);
     setFooterAlbumId(itemId);
+    window.requestAnimationFrame(() => navigateToSection("Music"));
   };
 
   const handleMusicCoverSelect = (itemId) => {
@@ -214,79 +212,80 @@ export default function Portfolio() {
   };
 
   return (
-    <div className="container">
+    <div className={`container${musicCollapsed ? " is-music-collapsed" : ""}`}>
       <StyleTag />
+      {playback.audio}
       <aside className="sidebar">
-        <h1 className="name">
-          <span>{data.name}</span>
-          <span
-            className="online-status"
-            role="img"
-            aria-label="Online"
-            title="Online"
-          />
-        </h1>
-        <div className="profile-image">
-          <img
-            src={headshotImage}
-            alt="Ray Cogliano"
-            className="headshot-image"
-            width="680"
-            height="680"
-            decoding="async"
-            fetchPriority="high"
-          />
-        </div>
-        <p className="bio">
-          {data.bio}.
-          <br />
-          <a
-            className="bio-coordinates"
-            href={data.coordinatesUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <strong>{data.coordinates}</strong>
-          </a>
-        </p>
-        <div className="sidebar-contact">
-          <h2>Contact</h2>
-          <a href="mailto:ray@inanimate.space">
-            <MailIcon />
-            <span>ray@inanimate.space</span>
-          </a>
-          <a
-            href="https://www.linkedin.com/in/raycogliano"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <LinkedInIcon />
-            <span>LinkedIn</span>
-          </a>
-          <a
-            href="https://github.com/Ray2"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <GitHubIcon />
-            <span>GitHub</span>
-          </a>
-          <a
-            href="https://soundcloud.com/raymuzic"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <SoundCloudIcon />
-            <span>SoundCloud</span>
-          </a>
-          <a
-            href="https://www.imdb.com/name/nm15600981/?ref_=ttfc_fcr_11_4"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <IMDbIcon />
-            <span>IMDb</span>
-          </a>
+        <div className="profile-content">
+          <h1 className="name">
+            <span>{data.name}</span>
+            <span
+              className="online-status"
+              role="img"
+              aria-label="Online"
+              title="Online"
+            />
+          </h1>
+          <div className="profile-image">
+            <img
+              src={headshotImage}
+              alt="Ray Cogliano"
+              className="headshot-image"
+              width="680"
+              height="680"
+              decoding="async"
+              fetchPriority="high"
+            />
+          </div>
+          <p className="bio">
+            {data.bio}.
+            <br />
+            <a
+              className="bio-coordinates"
+              href={data.coordinatesUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <strong>{data.coordinates}</strong>
+            </a>
+          </p>
+          <div className="sidebar-contact" aria-label="Contact links">
+            <a href="mailto:ray@inanimate.space" aria-label="Email ray@inanimate.space">
+              <MailIcon />
+            </a>
+            <a
+              href="https://www.linkedin.com/in/raycogliano"
+              aria-label="LinkedIn"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <LinkedInIcon />
+            </a>
+            <a
+              href="https://github.com/Ray2"
+              aria-label="GitHub"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <GitHubIcon />
+            </a>
+            <a
+              href="https://soundcloud.com/raymuzic"
+              aria-label="SoundCloud"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <SoundCloudIcon />
+            </a>
+            <a
+              href="https://www.imdb.com/name/nm15600981/?ref_=ttfc_fcr_11_4"
+              aria-label="IMDb"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <IMDbIcon />
+            </a>
+          </div>
         </div>
       </aside>
       <div className="content-shell">
@@ -314,7 +313,8 @@ export default function Portfolio() {
                 <MusicCoverFlow
                   items={section.items}
                   isSectionOpen={isSectionOpen}
-                  activeItemId={activeItemId}
+                  activeItemId={footerAlbum?.id}
+                  playback={playback}
                   onSelect={handleMusicCoverSelect}
                 />
               ) : (
@@ -368,7 +368,6 @@ export default function Portfolio() {
                 className={`section-jump-button${isCurrent ? " is-current" : ""}`}
                 aria-label={`Jump to ${section.title}`}
                 aria-current={isCurrent ? "location" : undefined}
-                title={section.title}
                 onClick={() => navigateToSection(section.title)}
               >
                 <span className="section-jump-label">{section.title}</span>
@@ -388,19 +387,39 @@ export default function Portfolio() {
         </button>
       </div>
       {musicSection && (
-        <footer className="music-footer" aria-label="Music releases">
-          <div className="music-footer-coverflow">
-            <MusicCoverFlow
-              items={musicSection.items}
-              isSectionOpen
-              activeItemId={footerAlbum?.id || activeItemId}
-              onSelect={handleFooterMusicSelect}
-              onNavigate={handleSidebarMusicSelect}
-              compact
-              showDetails={false}
+        <footer className={`music-footer${musicCollapsed ? " is-collapsed" : ""}`} aria-label="Music releases">
+          <button
+            type="button"
+            className="music-footer-toggle"
+            aria-label={musicCollapsed ? "Expand music player" : "Collapse music player"}
+            aria-expanded={!musicCollapsed}
+            aria-controls="footer-music-content"
+            onClick={() => setMusicCollapsed((collapsed) => !collapsed)}
+          >
+            {musicCollapsed ? "▴" : "▾"}
+          </button>
+          {musicCollapsed && (
+            <CompactMusicPlayer
+              album={footerAlbum}
+              albums={musicSection.items}
+              playback={playback}
+              onAlbumChange={handleMusicCoverSelect}
             />
+          )}
+          <div id="footer-music-content" className="music-footer-content" hidden={musicCollapsed}>
+            <div className="music-footer-coverflow">
+              <MusicCoverFlow
+                items={musicSection.items}
+                isSectionOpen={!musicCollapsed}
+                activeItemId={footerAlbum?.id || activeItemId}
+                onSelect={handleMusicCoverSelect}
+                onNavigate={handleSidebarMusicSelect}
+                compact
+                showDetails={false}
+              />
+            </div>
+            <AlbumTrackBrowser playback={playback} onCollapse={() => setMusicCollapsed(true)} />
           </div>
-          <AlbumTrackBrowser album={footerAlbum} />
         </footer>
       )}
     </div>
@@ -606,9 +625,8 @@ function SketchCard({ item, isActive, onActivate }) {
   );
 }
 
-function AlbumTrackBrowser({ album, context = "footer" }) {
+function useAlbumPlayback(album) {
   const audioRef = useRef(null);
-  const trackListRef = useRef(null);
   const tracks = useMemo(
     () => album?.media?.filter((media) => media.type === "audio") || [],
     [album]
@@ -621,72 +639,18 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
   const [volume, setVolume] = useState(1);
   const [repeatMode, setRepeatMode] = useState("off");
   const [shuffleEnabled, setShuffleEnabled] = useState(false);
-  const [scrollbar, setScrollbar] = useState({
-    visible: false,
-    thumbHeight: 0,
-    thumbTop: 0,
-  });
-
-  const updateTrackScrollbar = () => {
-    const list = trackListRef.current;
-    if (!list) return;
-    const maxScroll = list.scrollHeight - list.clientHeight;
-    const visible = maxScroll > 1;
-    const thumbHeight = visible
-      ? Math.max(24, (list.clientHeight / list.scrollHeight) * list.clientHeight)
-      : 0;
-    const thumbTravel = Math.max(0, list.clientHeight - thumbHeight);
-    const thumbTop = visible ? (list.scrollTop / maxScroll) * thumbTravel : 0;
-    setScrollbar({ visible, thumbHeight, thumbTop });
-  };
-
-  useEffect(() => {
-    const list = trackListRef.current;
-    if (!list) return undefined;
-    const frame = window.requestAnimationFrame(updateTrackScrollbar);
-    const observer = new ResizeObserver(updateTrackScrollbar);
-    observer.observe(list);
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, [tracks.length]);
-
-  const startScrollbarDrag = (event) => {
-    const list = trackListRef.current;
-    if (!list) return;
-    event.preventDefault();
-    const startY = event.clientY;
-    const startScrollTop = list.scrollTop;
-    const scrollTravel = list.scrollHeight - list.clientHeight;
-    const thumbTravel = list.clientHeight - scrollbar.thumbHeight;
-
-    const handlePointerMove = (moveEvent) => {
-      if (thumbTravel <= 0) return;
-      list.scrollTop =
-        startScrollTop +
-        ((moveEvent.clientY - startY) / thumbTravel) * scrollTravel;
-    };
-    const finishDrag = () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", finishDrag);
-    };
-
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", finishDrag, { once: true });
-  };
-
   useEffect(() => {
     let cancelled = false;
     const probes = new Set();
-    setSelectedTrackIndex(null);
+    const firstTrackIndex = playbackEnabled ? tracks.findIndex((track) => track.src) : -1;
+    setSelectedTrackIndex(firstTrackIndex >= 0 ? firstTrackIndex : null);
     setDurations({});
     setIsPlaying(false);
     setCurrentTime(0);
     if (audioRef.current) {
       audioRef.current.pause();
-      audioRef.current.removeAttribute("src");
+      if (firstTrackIndex >= 0) audioRef.current.src = tracks[firstTrackIndex].src;
+      else audioRef.current.removeAttribute("src");
       audioRef.current.load();
     }
 
@@ -790,6 +754,301 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
     );
   };
 
+  return {
+    audioRef, tracks, playbackEnabled, selectedTrackIndex, durations,
+    isPlaying, currentTime, volume, repeatMode, shuffleEnabled,
+    playTrack, togglePlayback, skipTrack, setCurrentTime, setVolume,
+    setRepeatMode, setShuffleEnabled,
+    audio: (
+      <audio
+        ref={audioRef}
+        className="track-browser-player"
+        controls
+        preload="metadata"
+        onEnded={handleTrackEnd}
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+        onLoadedMetadata={(event) => {
+          const duration = event.currentTarget.duration;
+
+          if (selectedTrackIndex !== null && Number.isFinite(duration)) {
+            setDurations((current) => ({
+              ...current,
+              [selectedTrackIndex]: duration,
+            }));
+          }
+        }}
+      />
+    ),
+  };
+}
+
+function CompactMusicPlayer({ album, albums, playback, onAlbumChange }) {
+  const {
+    audioRef, tracks, playbackEnabled, selectedTrackIndex, durations,
+    isPlaying, currentTime, volume, playTrack, togglePlayback, skipTrack,
+    setCurrentTime, setVolume,
+  } = playback;
+  const [openPicker, setOpenPicker] = useState(null);
+  const closePicker = useCallback(() => setOpenPicker(null), []);
+  const duration = selectedTrackIndex === null ? 0 : durations[selectedTrackIndex] || 0;
+
+  return (
+    <div className="compact-music-player" aria-label="Compact music player">
+      <div className="compact-transport" aria-label="Playback controls">
+        <button type="button" aria-label="Previous track" disabled={!playbackEnabled} onClick={() => skipTrack(-1)}>⏮</button>
+        <button type="button" aria-label={isPlaying ? "Pause track" : "Play track"} disabled={!playbackEnabled} onClick={togglePlayback}>{isPlaying ? "Ⅱ" : "▶"}</button>
+        <button type="button" aria-label="Next track" disabled={!playbackEnabled} onClick={() => skipTrack(1)}>⏭</button>
+      </div>
+      <input
+        className="compact-seek playback-slider"
+        type="range"
+        aria-label="Track position"
+        min="0"
+        max={duration}
+        step="0.1"
+        value={currentTime}
+        disabled={!playbackEnabled || selectedTrackIndex === null}
+        onChange={(event) => {
+          const nextTime = Number(event.target.value);
+          setCurrentTime(nextTime);
+          if (audioRef.current) audioRef.current.currentTime = nextTime;
+        }}
+      />
+      <span className="compact-track-time">{formatTrackDuration(currentTime)} / {formatTrackDuration(duration || null)}</span>
+      <label className="compact-volume-control footer-volume-control">
+        <span aria-hidden="true">VOL</span>
+      <input
+        className="compact-volume playback-slider"
+        type="range"
+        aria-label="Volume"
+        min="0"
+        max="1"
+        step="0.02"
+        value={volume}
+        disabled={!playbackEnabled}
+        onChange={(event) => {
+          const nextVolume = Number(event.target.value);
+          setVolume(nextVolume);
+          if (audioRef.current) audioRef.current.volume = nextVolume;
+        }}
+      />
+      </label>
+      <span
+        className="compact-album-art coverflow-art-local-album"
+        style={{ "--album-hue": album?.coverHue || 188 }}
+      >
+        {album?.cover ? <img src={album.cover} alt="" /> : <span>{album?.title}</span>}
+      </span>
+      <CompactMusicPicker
+        className="compact-album-picker"
+        label="Select album"
+        value={album?.id || ""}
+        options={albums.map((item) => ({ value: item.id, label: item.title }))}
+        open={openPicker === "album"}
+        onToggle={() => setOpenPicker((current) => current === "album" ? null : "album")}
+        onClose={closePicker}
+        onSelect={onAlbumChange}
+      />
+      <CompactMusicPicker
+        className="compact-track-picker"
+        label="Select track"
+        value={selectedTrackIndex === null ? "" : String(selectedTrackIndex)}
+        placeholder={tracks.length ? "Select track" : album?.title}
+        options={tracks.map((track, index) => ({
+          value: String(index),
+          label: track.title,
+          disabled: !playbackEnabled || !track.src,
+          duration: formatTrackDuration(durations[index]),
+        }))}
+        open={openPicker === "track"}
+        onToggle={() => setOpenPicker((current) => current === "track" ? null : "track")}
+        onClose={closePicker}
+        onSelect={(value) => playTrack(Number(value))}
+      />
+    </div>
+  );
+}
+
+function CompactMusicPicker({
+  className, label, value, placeholder = label, options, open,
+  onToggle, onClose, onSelect,
+}) {
+  const pickerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const selectedOption = options.find((option) => option.value === value);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const menu = menuRef.current;
+    const selected = menu?.querySelector('[aria-selected="true"]:not(:disabled)');
+    const first = menu?.querySelector('[role="option"]:not(:disabled)');
+    (selected || first)?.focus({ preventScroll: true });
+    (selected || first)?.scrollIntoView({ block: "nearest" });
+
+    const closeOutside = (event) => {
+      if (!pickerRef.current?.contains(event.target)) onClose();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open, onClose]);
+
+  const closeMenu = () => {
+    onClose();
+    triggerRef.current?.focus({ preventScroll: true });
+  };
+
+  const handleKeyDown = (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeMenu();
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const enabledOptions = [...menuRef.current.querySelectorAll('[role="option"]:not(:disabled)')];
+    if (enabledOptions.length === 0) return;
+    const currentIndex = enabledOptions.indexOf(document.activeElement);
+    const lastIndex = enabledOptions.length - 1;
+    let nextIndex = currentIndex;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = lastIndex;
+    if (event.key === "ArrowDown") nextIndex = (currentIndex + 1) % enabledOptions.length;
+    if (event.key === "ArrowUp") nextIndex = (currentIndex - 1 + enabledOptions.length) % enabledOptions.length;
+    enabledOptions[nextIndex]?.focus();
+  };
+
+  return (
+    <div
+      className={`compact-picker ${className}`}
+      ref={pickerRef}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onClose();
+      }}
+    >
+      <button
+        className="compact-picker-trigger"
+        type="button"
+        ref={triggerRef}
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={onToggle}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            if (!open) onToggle();
+          }
+        }}
+      >
+        <span>{selectedOption?.label || placeholder}</span>
+        <span className="compact-picker-chevron" aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="compact-picker-menu">
+          <div className="track-browser-columns" aria-hidden="true">
+            <span>#</span><span>Name</span><span>Time</span>
+          </div>
+          <div
+            className="compact-picker-options"
+            role="listbox"
+            aria-label={label}
+            ref={menuRef}
+            onKeyDown={handleKeyDown}
+          >
+            {options.map((option, index) => (
+              <button
+                className={`track-browser-row${option.value === value ? " is-playing" : ""}`}
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                disabled={option.disabled}
+                key={option.value}
+                tabIndex={-1}
+                onClick={() => {
+                  onSelect(option.value);
+                  closeMenu();
+                }}
+              >
+                <span>{index + 1}</span>
+                <span title={option.label}>{option.label}</span>
+                <span>{option.duration || ""}</span>
+              </button>
+            ))}
+            {options.length === 0 && <p className="track-browser-empty">No tracks in this album.</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AlbumTrackBrowser({ playback, context = "footer", onCollapse }) {
+  const trackListRef = useRef(null);
+  const {
+    audioRef, tracks, playbackEnabled, selectedTrackIndex, durations,
+    isPlaying, currentTime, volume, repeatMode, shuffleEnabled,
+    playTrack, togglePlayback, skipTrack, setCurrentTime, setVolume,
+    setRepeatMode, setShuffleEnabled,
+  } = playback;
+  const [scrollbar, setScrollbar] = useState({
+    visible: false,
+    thumbHeight: 0,
+    thumbTop: 0,
+  });
+
+  const updateTrackScrollbar = () => {
+    const list = trackListRef.current;
+    if (!list) return;
+    const maxScroll = list.scrollHeight - list.clientHeight;
+    const visible = maxScroll > 1;
+    const thumbHeight = visible
+      ? Math.max(24, (list.clientHeight / list.scrollHeight) * list.clientHeight)
+      : 0;
+    const thumbTravel = Math.max(0, list.clientHeight - thumbHeight);
+    const thumbTop = visible ? (list.scrollTop / maxScroll) * thumbTravel : 0;
+    setScrollbar({ visible, thumbHeight, thumbTop });
+  };
+
+  useEffect(() => {
+    const list = trackListRef.current;
+    if (!list) return undefined;
+    const frame = window.requestAnimationFrame(updateTrackScrollbar);
+    const observer = new ResizeObserver(updateTrackScrollbar);
+    observer.observe(list);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [tracks.length]);
+
+  const startScrollbarDrag = (event) => {
+    const list = trackListRef.current;
+    if (!list) return;
+    event.preventDefault();
+    const startY = event.clientY;
+    const startScrollTop = list.scrollTop;
+    const scrollTravel = list.scrollHeight - list.clientHeight;
+    const thumbTravel = list.clientHeight - scrollbar.thumbHeight;
+
+    const handlePointerMove = (moveEvent) => {
+      if (thumbTravel <= 0) return;
+      list.scrollTop =
+        startScrollTop +
+        ((moveEvent.clientY - startY) / thumbTravel) * scrollTravel;
+    };
+    const finishDrag = () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", finishDrag);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", finishDrag, { once: true });
+  };
+
   return (
     <section
       className={`album-track-browser ${context}-track-browser`}
@@ -843,6 +1102,18 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
         )}
       </div>
       <div className="footer-playback-controls" aria-label="Playback controls">
+        {onCollapse && (
+          <button
+            type="button"
+            className="music-footer-toggle"
+            aria-label="Collapse music player"
+            aria-expanded="true"
+            aria-controls="footer-music-content"
+            onClick={onCollapse}
+          >
+            ▾
+          </button>
+        )}
         <button
           type="button"
           className="footer-play-button"
@@ -854,6 +1125,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
         </button>
         <div className="footer-seek-control">
           <input
+            className="playback-slider"
             type="range"
             min="0"
             max={
@@ -883,6 +1155,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
         <label className="footer-volume-control">
           <span aria-hidden="true">VOL</span>
           <input
+            className="playback-slider"
             type="range"
             min="0"
             max="1"
@@ -957,26 +1230,7 @@ function AlbumTrackBrowser({ album, context = "footer" }) {
           </button>
         </div>
       </div>
-      <audio
-        ref={audioRef}
-        className="track-browser-player"
-        controls
-        preload="metadata"
-        onEnded={handleTrackEnd}
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-        onLoadedMetadata={(event) => {
-          const duration = event.currentTarget.duration;
 
-          if (selectedTrackIndex !== null && Number.isFinite(duration)) {
-            setDurations((current) => ({
-              ...current,
-              [selectedTrackIndex]: duration,
-            }));
-          }
-        }}
-      />
     </section>
   );
 }
@@ -1012,6 +1266,7 @@ function MusicCoverFlow({
   activeItemId,
   onSelect,
   onNavigate,
+  playback,
   compact = false,
   showDetails: renderDetails = true,
 }) {
@@ -1046,6 +1301,8 @@ function MusicCoverFlow({
   const layoutFrameRef = useRef(0);
   const scrollEndTimerRef = useRef(0);
   const selectedIndexRef = useRef(0);
+  const positionedRef = useRef(false);
+  const userScrollRef = useRef(false);
   const [selectedIndex, setSelectedIndex] = useState(() => {
     const activeIndex = displayItems.findIndex(
       (item) => item.id === activeItemId
@@ -1059,70 +1316,58 @@ function MusicCoverFlow({
     return initialIndex;
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!isSectionOpen) {
+      positionedRef.current = false;
+      userScrollRef.current = false;
+      window.clearTimeout(scrollEndTimerRef.current);
+      return;
+    }
+    if (userScrollRef.current) return;
+
     const activeIndex = displayItems.findIndex(
       (item) => item.id === activeItemId
     );
-    if (activeIndex >= 0) {
-      const loopedIndex =
-        displayItems.length > 1
-          ? Array.from(
-              { length: loopGroupCount },
-              (_, groupIndex) => groupIndex * displayItems.length + activeIndex
-            )
-              .reduce((closest, candidate) =>
-                Math.abs(candidate - selectedIndexRef.current) <
-                Math.abs(closest - selectedIndexRef.current)
-                  ? candidate
-                  : closest
-              )
-          : activeIndex;
-      selectedIndexRef.current = loopedIndex;
-      setSelectedIndex(loopedIndex);
-      const animationFrame = window.requestAnimationFrame(() => {
-        const track = trackRef.current;
-        const cover = track?.querySelector(
-          `[data-cover-index="${loopedIndex}"]`
-        );
-        if (!track || !cover) return;
-        const targetLeft =
-          cover.offsetLeft - (track.clientWidth - cover.offsetWidth) / 2;
-        track.scrollTo({ left: targetLeft, behavior: "smooth" });
-      });
-      return () => window.cancelAnimationFrame(animationFrame);
-    }
-    return undefined;
-  }, [activeItemId, displayItems]);
+    const loopedIndex =
+      activeIndex >= 0 && displayItems.length > 1
+        ? Array.from(
+            { length: loopGroupCount },
+            (_, groupIndex) => groupIndex * displayItems.length + activeIndex
+          ).reduce((closest, candidate) =>
+            Math.abs(candidate - selectedIndexRef.current) <
+            Math.abs(closest - selectedIndexRef.current)
+              ? candidate
+              : closest
+          )
+        : activeIndex >= 0
+        ? activeIndex
+        : selectedIndexRef.current;
+    const track = trackRef.current;
+    const cover = track?.querySelector(
+      `[data-cover-index="${loopedIndex}"]`
+    );
+    if (!track || !cover) return;
+
+    selectedIndexRef.current = loopedIndex;
+    setSelectedIndex(loopedIndex);
+    const targetLeft =
+      cover.offsetLeft - (track.clientWidth - cover.offsetWidth) / 2;
+    userScrollRef.current = false;
+    track.scrollTo({
+      left: targetLeft,
+      behavior: positionedRef.current ? "smooth" : "instant",
+    });
+    if (!positionedRef.current) updateCoverFlowLayout(track);
+    positionedRef.current = true;
+  }, [activeItemId, displayItems, isSectionOpen]);
 
   useEffect(() => {
-    if (!isSectionOpen) return undefined;
-
-    const animationFrame = window.requestAnimationFrame(() => {
-      const track = trackRef.current;
-      const cover = track?.querySelector(
-        `[data-cover-index="${selectedIndexRef.current}"]`
-      );
-
-      if (track && cover) {
-        const targetLeft =
-          cover.offsetLeft - (track.clientWidth - cover.offsetWidth) / 2;
-        track.scrollTo({ left: targetLeft, behavior: "auto" });
-      }
-
-      const closestIndex = updateCoverFlowLayout(track);
-      if (closestIndex >= 0) {
-        selectedIndexRef.current = closestIndex;
-        setSelectedIndex(closestIndex);
-      }
-    });
-
     return () => {
-      window.cancelAnimationFrame(animationFrame);
       window.cancelAnimationFrame(layoutFrameRef.current);
       window.clearTimeout(scrollEndTimerRef.current);
       document.documentElement.classList.remove("coverflow-scrolling");
     };
-  }, [isSectionOpen, loopedItems.length]);
+  }, []);
 
   const centerCover = (index, behavior = "smooth") => {
     const track = trackRef.current;
@@ -1133,6 +1378,7 @@ function MusicCoverFlow({
 
     const targetLeft =
       cover.offsetLeft - (track.clientWidth - cover.offsetWidth) / 2;
+    userScrollRef.current = false;
     track.scrollTo({ left: targetLeft, behavior });
   };
 
@@ -1180,36 +1426,52 @@ function MusicCoverFlow({
           displayItems.length * middleLoopGroup + logicalIndex;
         selectedIndexRef.current = currentIndex;
         setSelectedIndex(currentIndex);
-        centerCover(currentIndex, "auto");
+        centerCover(currentIndex, "instant");
       }
     }
 
     window.requestAnimationFrame(() => chooseCover(currentIndex + direction));
   };
 
+  const beginUserScroll = () => {
+    userScrollRef.current = true;
+    window.clearTimeout(scrollEndTimerRef.current);
+  };
+
   const handleTrackScroll = () => {
+    const track = trackRef.current;
+    if (!isSectionOpen || !track?.clientWidth) return;
     document.documentElement.classList.add("coverflow-scrolling");
     window.clearTimeout(scrollEndTimerRef.current);
 
     scrollEndTimerRef.current = window.setTimeout(() => {
       document.documentElement.classList.remove("coverflow-scrolling");
-      setSelectedIndex(selectedIndexRef.current);
-      const centeredItem = loopedItems[selectedIndexRef.current]?.item;
+      if (!userScrollRef.current) return;
+      userScrollRef.current = false;
+
+      const closestIndex = updateCoverFlowLayout(track);
+      if (closestIndex < 0) return;
+      const rebasedIndex = rebaseLoopIndex(closestIndex);
+      const centeredItem = loopedItems[closestIndex]?.item;
+      selectedIndexRef.current = rebasedIndex;
+      setSelectedIndex(rebasedIndex);
+      if (rebasedIndex !== closestIndex) centerCover(rebasedIndex, "instant");
       if (centeredItem && centeredItem.id !== activeItemId) {
         onSelect(centeredItem.id);
       }
-    }, 110);
+    }, 180);
 
     if (layoutFrameRef.current) return;
 
     layoutFrameRef.current = window.requestAnimationFrame(() => {
       layoutFrameRef.current = 0;
-      const closestIndex = updateCoverFlowLayout(trackRef.current);
-      if (closestIndex >= 0) {
-        const rebasedIndex = rebaseLoopIndex(closestIndex);
-        selectedIndexRef.current = rebasedIndex;
-        if (rebasedIndex !== closestIndex) {
-          centerCover(rebasedIndex, "auto");
+      const closestIndex = updateCoverFlowLayout(track);
+      if (userScrollRef.current && closestIndex >= 0) {
+        selectedIndexRef.current = closestIndex;
+        setSelectedIndex(closestIndex);
+        const centeredItem = loopedItems[closestIndex]?.item;
+        if (centeredItem && centeredItem.id !== activeItemId) {
+          onSelect(centeredItem.id);
         }
       }
     });
@@ -1239,6 +1501,9 @@ function MusicCoverFlow({
           className="coverflow-track"
           ref={trackRef}
           onScroll={handleTrackScroll}
+          onPointerDown={beginUserScroll}
+          onWheel={beginUserScroll}
+          onKeyDown={beginUserScroll}
         >
           {loopedItems.map(({ item, loopKey }, index) => {
             const coverDistance = Math.abs(index - selectedIndex);
@@ -1299,7 +1564,7 @@ function MusicCoverFlow({
       </div>
       {renderDetails && isDetailsOpen && (
         <div className="music-flow-details">
-          <AlbumTrackBrowser album={selectedItem} context="section" />
+          <AlbumTrackBrowser playback={playback} context="section" />
           <ItemDetails item={selectedItem} excludeMediaTypes={["audio"]} />
         </div>
       )}
@@ -2350,15 +2615,16 @@ function StyleTag() {
 html,body,#root{height:100%;max-width:100%;overflow-x:clip}
 body{margin:0;font-family:'Syne', sans-serif;background:transparent;color:#111;font-size:18px;line-height:1.6;cursor:url("${xpCursor}") 1 2,auto}
 .app-shell{position:relative}
-a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
+a,button,[role="button"],summary{cursor:url("${xpPointer}") 10 4,pointer}
 
 /* Layout */
-.container{display:grid;grid-template-columns:minmax(260px,.78fr) minmax(0,2.22fr);width:100%;height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.container{--music-player-height:150px;display:grid;grid-template-columns:clamp(220px,20vw,280px) minmax(0,1fr);width:100%;height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.container.is-music-collapsed{--music-player-height:56px}
 .sidebar{position:relative;z-index:2;height:100%;padding:2rem 1.25rem 1.25rem;border:0;background:transparent;isolation:isolate;overflow:hidden}
 .sidebar::after{content:"";position:absolute;z-index:3;top:0;right:0;bottom:0;width:10px;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8' viewBox='0 0 10 8'%3E%3Ccircle cx='5' cy='4' r='1' fill='%23566b7a' fill-opacity='.42'/%3E%3C/svg%3E");background-position:center top;background-repeat:repeat-y}
 .sidebar::before{content:"";position:absolute;z-index:4;top:var(--portfolio-scroll-position,0px);right:0;width:10px;height:48px;background:radial-gradient(circle at 50% 4px,#566b7a 0 var(--portfolio-dot-size-1,1.2px),transparent calc(var(--portfolio-dot-size-1,1.2px) + .2px)),radial-gradient(circle at 50% 12px,#566b7a 0 var(--portfolio-dot-size-2,1.6px),transparent calc(var(--portfolio-dot-size-2,1.6px) + .2px)),radial-gradient(circle at 50% 20px,#566b7a 0 var(--portfolio-dot-size-3,2.6px),transparent calc(var(--portfolio-dot-size-3,2.6px) + .2px)),radial-gradient(circle at 50% 28px,#566b7a 0 var(--portfolio-dot-size-4,1.6px),transparent calc(var(--portfolio-dot-size-4,1.6px) + .2px)),radial-gradient(circle at 50% 36px,#566b7a 0 var(--portfolio-dot-size-5,1.2px),transparent calc(var(--portfolio-dot-size-5,1.2px) + .2px)),radial-gradient(circle at 50% 44px,#566b7a 0 var(--portfolio-dot-size-6,1px),transparent calc(var(--portfolio-dot-size-6,1px) + .2px));pointer-events:none}
-.content-shell{position:relative;min-width:0;height:100%;overflow:hidden}
-.content{min-width:0;height:100%;padding:2rem 4.5rem 17rem 2rem;background:none;overflow-x:hidden;overflow-y:scroll;overflow-anchor:none;overscroll-behavior:contain;scrollbar-gutter:stable}
+.content-shell{--section-nav-width:7.5rem;position:relative;min-width:0;height:100%;overflow:hidden}
+.content{min-width:0;height:100%;padding:2rem calc(var(--section-nav-width) + 1.5rem) 17rem 2rem;background:none;overflow-x:hidden;overflow-y:scroll;overflow-anchor:none;overscroll-behavior:contain;scrollbar-gutter:stable}
 .content{scrollbar-width:none}
 .content::-webkit-scrollbar{display:none}
 .resume-scroll-cue{position:absolute;z-index:20;left:50%;bottom:1rem;display:grid;width:42px;height:42px;padding:0;place-items:center;border:1px solid rgba(17,17,17,.2);border-radius:50%;background:rgba(207,213,219,.94);box-shadow:0 5px 18px rgba(20,35,55,.2);color:#111;opacity:0;pointer-events:none;transform:translate(-50%,12px);transition:opacity .2s ease,transform .2s ease,background-color .2s ease}
@@ -2367,32 +2633,79 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .resume-scroll-cue:focus-visible{outline:2px solid rgba(60,118,255,.65);outline-offset:3px}
 .resume-scroll-cue svg{display:block;width:18px;height:12px}
 .section-jump-nav{position:absolute;z-index:18;top:50%;right:0;display:flex;flex-direction:column;align-items:flex-end;gap:.18rem;transform:translateY(-50%)}
-.section-jump-button{position:relative;display:flex;width:46px;height:18px;padding:0;align-items:center;justify-content:flex-end;border:0;background:transparent;color:#26323a}
+.section-jump-button{position:relative;display:flex;flex-direction:column;width:var(--section-nav-width);min-height:42px;padding:.2rem .5rem;align-items:flex-end;justify-content:center;gap:.3rem;border:0;background:transparent;color:#26323a}
 .section-jump-line{display:block;width:24px;height:2px;border-radius:999px;background:currentColor;opacity:.48;transition:width .18s ease,opacity .18s ease,transform .18s ease}
 .section-jump-button:hover .section-jump-line,
 .section-jump-button:focus-visible .section-jump-line{width:34px;opacity:.85}
 .section-jump-button.is-current .section-jump-line{width:32px;height:3px;background:#e53935;opacity:1}
 .section-jump-button:focus-visible{outline:2px solid rgba(60,118,255,.65);outline-offset:2px;border-radius:4px}
-.section-jump-label{position:absolute;top:50%;right:54px;padding:.34rem .6rem;border-radius:6px;background:rgba(235,243,248,.94);box-shadow:0 3px 14px rgba(20,35,55,.14);font-family:'Syne',sans-serif;font-size:1.65rem;font-weight:700;line-height:1;white-space:nowrap;opacity:0;pointer-events:none;transform:translate(5px,-50%);transition:opacity .15s ease,transform .15s ease}
-.section-jump-button:hover .section-jump-label,
-.section-jump-button:focus-visible .section-jump-label{opacity:1;transform:translate(0,-50%)}
+.section-jump-label{font-family:'Syne',sans-serif;font-size:.8rem;font-weight:600;line-height:1.2;white-space:nowrap;pointer-events:none}
+.section-jump-button.is-current .section-jump-label{font-size:1rem;color:#e53935}
 
 /* Typography */
 .name{display:flex;align-items:center;gap:.55rem;margin:0 0 1rem;font-size:2rem;line-height:1.2}
 .online-status{display:inline-block;width:11px;height:11px;flex:0 0 auto;border:0;border-radius:50%;background:#31a24c}
-.profile-image{width:min(100%,220px,28vh);margin:0 0 1rem}
+.profile-content{width:min(100%,220px,28vh);container-type:inline-size}
+.profile-content .name{font-size:clamp(1rem,10cqi,1.45rem);gap:.4rem}
+.profile-content .bio{font-size:.88rem;line-height:1.5}
+.profile-content .bio-coordinates{white-space:normal;overflow-wrap:anywhere;font-size:.65rem}
+.profile-content .sidebar-contact{gap:0;margin-top:.8rem}
+.profile-content .sidebar-contact a{width:20%;max-width:36px}
+.profile-image{width:100%;margin:0 0 .75rem}
 .headshot-image{display:block;width:100%;height:auto}
 .bio{color:#444;margin:0;white-space:pre-line}
 .bio-coordinates{display:inline-block;color:inherit;font-size:.72rem;white-space:nowrap;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
 .bio-coordinates:hover{color:#111}
-.sidebar-contact{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;margin-top:1.5rem}
-.sidebar-contact h2{margin:0 0 .25rem;font-size:1rem}
-.sidebar-contact a{display:inline-flex;align-items:center;gap:.45rem;color:#333;font-size:.9rem;text-decoration:none}
+.sidebar-contact{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;margin-top:1.5rem}
+.sidebar-contact a{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;color:#333;font-size:.9rem;text-decoration:none}
 .contact-icon{width:17px;height:17px;flex:0 0 auto}
 .sidebar-contact a:hover{color:#777;text-decoration:underline}
-.music-footer{position:fixed;z-index:30;right:0;bottom:0;left:0;display:grid;width:100%;height:150px;box-sizing:border-box;grid-template-columns:minmax(300px,38%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding-bottom:env(safe-area-inset-bottom);overflow:hidden;border-top:1px solid rgba(70,105,130,.18);background:rgba(233,245,255,.8)}
+.music-footer{position:fixed;z-index:30;right:0;bottom:0;left:0;width:100%;height:150px;box-sizing:border-box;padding-top:0;padding-bottom:env(safe-area-inset-bottom);overflow:hidden;border-top:1px solid rgba(70,105,130,.18);background:rgba(233,245,255,.8)}
+.music-footer-content{position:relative;display:grid;grid-template-columns:minmax(300px,38%) minmax(0,1fr);height:100%;min-height:0}
+.music-footer-content[hidden]{display:none}
+.music-footer-toggle{position:absolute;top:0;left:.5rem;width:32px;height:32px;padding:0;border:2px solid;border-color:#fff #486a8b #486a8b #fff;background:#b8d5ee;color:#294d6b;font:700 1rem/1 Tahoma,sans-serif}
+.music-footer-toggle:active{border-color:#486a8b #fff #fff #486a8b;background:#9dbed8}
+.music-footer-toggle:focus-visible{outline:2px solid #1f4e8c;outline-offset:-3px}
+.music-footer.is-collapsed{height:calc(56px + env(safe-area-inset-bottom));padding:0 0 env(safe-area-inset-bottom);overflow:visible}
+.music-footer.is-collapsed .music-footer-toggle{top:11px}
+.compact-music-player{display:flex;align-items:center;gap:.65rem;height:55px;padding:.4rem .75rem .4rem 64px;color:#294d6b;font:12px/1.2 Tahoma,'Segoe UI',sans-serif;white-space:nowrap}
+.compact-album-art{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;overflow:hidden}
+.compact-album-art img{width:100%;height:100%;object-fit:cover}
+.compact-album-art>span{padding:2px;font-size:6px;white-space:normal;text-align:center}
+.compact-picker{position:relative;min-width:0}
+.compact-picker-trigger{display:flex;align-items:center;justify-content:space-between;gap:.4rem;width:100%;height:32px;min-width:0;padding:0 6px;border:2px solid;border-color:#fff #6687a5 #6687a5 #fff;border-radius:0;background:#e9f5ff;color:inherit;font:inherit;text-align:left}
+.compact-picker-trigger>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.compact-picker-chevron{flex:0 0 6px;width:6px;height:6px;margin:0 3px 3px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg)}
+.compact-picker-menu{position:absolute;z-index:60;bottom:calc(100% + 12px);left:0;width:max(100%,320px);max-width:calc(100vw - 24px);padding:.45rem;border:2px solid;border-color:#fff #6687a5 #6687a5 #fff;background:#dceefc;box-shadow:1px 1px 0 #274965;font:12px/1.2 Tahoma,'Segoe UI',sans-serif}
+.compact-track-picker .compact-picker-menu{right:0;left:auto}
+.compact-picker-options{max-height:min(320px,60vh);overflow:auto;background:rgba(255,255,255,.68);overscroll-behavior:contain}
+.compact-picker-menu .track-browser-row{font:inherit}
+.compact-music-player .compact-picker-menu :disabled{opacity:1}
+@media(max-width:600px){.compact-picker-menu{position:fixed;right:12px;bottom:68px;left:12px;width:auto}}
+.compact-album-picker{width:clamp(110px,17vw,220px)}
+.compact-track-picker{flex:1}
+.compact-transport{display:flex;gap:3px}
+.compact-transport button{width:32px;height:32px;padding:0;border:2px solid;border-color:#fff #486a8b #486a8b #fff;background:#b8d5ee;color:#294d6b}
+.compact-music-player :disabled{opacity:.45;cursor:not-allowed}
+.compact-music-player :focus-visible{outline:2px solid #1f4e8c;outline-offset:2px}
+.compact-music-player .compact-seek{width:clamp(70px,14vw,220px);min-width:0}
+.compact-volume-control{flex:0 0 94px}
+.compact-music-player .compact-volume{width:70px}
+.compact-track-time{font:10px/1.15 Tahoma,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.compact-seek,.compact-volume-control{display:none}}
+@media(max-width:600px){.compact-album-picker,.compact-track-time{display:none}.compact-music-player{gap:.35rem;padding-right:.4rem}}
+.is-music-collapsed .content{padding-bottom:6rem}
 .music-footer-coverflow{min-width:0;min-height:0;overflow:hidden;padding-left:200px;border-right:1px dotted rgba(70,105,130,.4)}
-.music-footer>.footer-track-browser{min-height:0;max-height:100%;overflow:hidden}
+.music-footer-content>.footer-track-browser{min-height:0;max-height:100%;overflow:hidden}
+.music-footer .footer-playback-controls{top:0;bottom:0;transform:none;align-content:space-between}
+.music-footer:not(.is-collapsed)>.music-footer-toggle{display:none}
+.music-footer .footer-playback-controls .music-footer-toggle{position:static;grid-column:1;grid-row:1}
+.music-footer .footer-play-button{grid-column:1;grid-row:2 / span 2;align-self:start}
+.music-footer .footer-seek-control{grid-column:2;grid-row:2}
+.music-footer .footer-volume-control{grid-column:2;grid-row:3}
+.music-footer .playback-mode-controls{grid-row:4}
+@media(max-width:900px){.music-footer:not(.is-collapsed)>.music-footer-toggle{display:block;z-index:50}}
+
 .music-footer .music-flow-shell.is-compact.is-open{height:150px;max-height:150px}
 .music-footer .music-flow-shell.is-compact .music-coverflow,
 .music-footer .music-flow-shell.is-compact .coverflow-track{height:150px;min-height:150px}
@@ -2431,22 +2744,23 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .section-track-browser{position:relative;height:clamp(270px,42vh,390px);grid-template-rows:auto minmax(0,1fr) auto;margin:.35rem 0 .8rem;padding:.6rem;background:rgba(220,238,252,.54);border:2px solid;border-color:#fff #6687a5 #6687a5 #fff;box-shadow:1px 1px 0 rgba(39,73,101,.7)}
 .section-track-browser .footer-playback-controls{position:static;width:100%;grid-template-columns:42px minmax(120px,1fr) minmax(110px,.45fr);align-items:center;transform:none;margin-top:.45rem;box-sizing:border-box}
 .section-track-browser .footer-play-button{grid-row:auto}
-.footer-playback-controls{position:absolute;z-index:40;top:50%;left:10px;display:grid;width:178px;grid-template-columns:42px minmax(0,1fr);gap:.45rem;padding:.55rem;border:2px solid;border-color:#fff #486a8b #486a8b #fff;background:linear-gradient(135deg,rgba(235,247,255,.96),rgba(166,203,233,.94));box-shadow:1px 1px 0 #274965;transform:translateY(-50%);font:10px/1.15 Tahoma,'Segoe UI',sans-serif;color:#294d6b}
-.footer-play-button{grid-row:1 / span 2;display:grid;width:42px;height:42px;padding:0;align-self:center;place-items:center;border:2px solid;border-color:#fff #486a8b #486a8b #fff;border-radius:0;background:linear-gradient(135deg,#eaf5ff,#8fb4d4);color:#294d6b;font:700 1rem Tahoma,'Segoe UI',sans-serif}
+.section-track-browser .footer-seek-control,.section-track-browser .footer-volume-control{align-self:start}
+.footer-playback-controls{position:absolute;z-index:40;top:50%;left:10px;display:grid;width:178px;grid-template-columns:42px minmax(0,1fr);gap:.45rem;padding:.55rem;border:2px solid;border-color:#fff #486a8b #486a8b #fff;background:rgba(184,213,238,.95);box-shadow:1px 1px 0 #274965;transform:translateY(-50%);font:10px/1.15 Tahoma,'Segoe UI',sans-serif;color:#294d6b}
+.footer-play-button{grid-row:1 / span 2;display:grid;width:42px;height:42px;padding:0;align-self:center;place-items:center;border:2px solid;border-color:#fff #486a8b #486a8b #fff;border-radius:0;background:#b8d5ee;color:#294d6b;font:700 1rem Tahoma,'Segoe UI',sans-serif}
 .footer-play-button:active{border-color:#486a8b #fff #fff #486a8b;background:#9dbed8}
 .footer-play-button:focus-visible{outline:2px solid #1f4e8c;outline-offset:2px}
 .footer-seek-control{display:grid;min-width:0;gap:.16rem}
-.footer-seek-control input,.footer-volume-control input{width:100%;height:18px;margin:0;padding:0;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer}
-.footer-seek-control input::-webkit-slider-runnable-track,.footer-volume-control input::-webkit-slider-runnable-track{height:5px;border:2px solid;border-color:#404040 #fff #fff #404040;border-radius:0;background:#808080;box-shadow:none}
-.footer-seek-control input::-webkit-slider-thumb,.footer-volume-control input::-webkit-slider-thumb{width:11px;height:18px;margin-top:-8px;appearance:none;-webkit-appearance:none;border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0;background:#c0c0c0;box-shadow:inset 1px 1px #dfdfdf}
-.footer-seek-control input::-moz-range-track,.footer-volume-control input::-moz-range-track{height:3px;border:2px solid;border-color:#404040 #fff #fff #404040;border-radius:0;background:#808080}
-.footer-seek-control input::-moz-range-thumb,.footer-volume-control input::-moz-range-thumb{width:9px;height:16px;border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0;background:#c0c0c0;box-shadow:inset 1px 1px #dfdfdf}
-.footer-seek-control input:focus-visible,.footer-volume-control input:focus-visible{outline:1px dotted #000;outline-offset:2px}
+.playback-slider{width:100%;height:18px;margin:0;padding:0;appearance:none;-webkit-appearance:none;background:transparent;cursor:url("${xpPointer}") 10 4,pointer}
+.playback-slider::-webkit-slider-runnable-track{height:5px;border:2px solid;border-color:#404040 #fff #fff #404040;border-radius:0;background:#808080;box-shadow:none}
+.playback-slider::-webkit-slider-thumb{width:11px;height:18px;margin-top:-8px;appearance:none;-webkit-appearance:none;border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0;background:#c0c0c0;box-shadow:inset 1px 1px #dfdfdf}
+.playback-slider::-moz-range-track{height:3px;border:2px solid;border-color:#404040 #fff #fff #404040;border-radius:0;background:#808080}
+.playback-slider::-moz-range-thumb{width:9px;height:16px;border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0;background:#c0c0c0;box-shadow:inset 1px 1px #dfdfdf}
+.playback-slider:focus-visible{outline:1px dotted #000;outline-offset:2px}
 .footer-seek-control span{font-variant-numeric:tabular-nums;white-space:nowrap}
 .footer-volume-control{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.3rem}
 .footer-volume-control span{font-size:8px;font-weight:700}
 .playback-mode-controls{display:grid;grid-column:1 / -1;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
-.playback-mode-controls button{min-width:0;height:20px;padding:0 3px;border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0;background:#c0c0c0;color:#111;font:700 8px/1 Tahoma,'Segoe UI',sans-serif;text-align:center;cursor:pointer}
+.playback-mode-controls button{min-width:0;height:20px;padding:0 3px;border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0;background:#c0c0c0;color:#111;font:700 8px/1 Tahoma,'Segoe UI',sans-serif;text-align:center;cursor:url("${xpPointer}") 10 4,pointer}
 .playback-mode-controls button:active,.playback-mode-controls button.is-active{border-color:#404040 #fff #fff #404040;background:#a8a8a8;box-shadow:inset 1px 1px #808080}
 .playback-mode-controls button.is-active{color:#000080}
 .footer-playback-controls button:disabled,.footer-playback-controls input:disabled{opacity:.45;cursor:not-allowed}
@@ -2460,7 +2774,7 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .section-music{margin-top:1.25rem;border:0}
 .section-title{position:relative;margin:0 0 1rem;padding-bottom:1rem;font-size:2rem}
 .section-title::after{content:"";position:absolute;right:0;bottom:-5px;left:0;height:10px;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='10' viewBox='0 0 48 10'%3E%3Cg fill='%23566b7a' fill-opacity='.42'%3E%3Ccircle cx='2' cy='5' r='1'/%3E%3Ccircle cx='8' cy='3' r='1'/%3E%3Ccircle cx='14' cy='2' r='1'/%3E%3Ccircle cx='20' cy='3' r='1'/%3E%3Ccircle cx='26' cy='5' r='1'/%3E%3Ccircle cx='32' cy='7' r='1'/%3E%3Ccircle cx='38' cy='8' r='1'/%3E%3Ccircle cx='44' cy='7' r='1'/%3E%3C/g%3E%3C/svg%3E");background-position:left center;background-repeat:repeat-x}
-.section-toggle{width:100%;padding:.35rem 0;border:0;background:none;display:flex;align-items:center;justify-content:flex-start;gap:.45rem;font:inherit;color:#111;cursor:pointer;transition:color .15s ease}
+.section-toggle{width:100%;padding:.35rem 0;border:0;background:none;display:flex;align-items:center;justify-content:flex-start;gap:.45rem;font:inherit;color:#111;cursor:url("${xpPointer}") 10 4,pointer;transition:color .15s ease}
 .section-chevron{display:inline-grid;width:1.1em;height:1.1em;flex:0 0 auto;place-items:center;font-family:Arial,sans-serif;font-size:.72em;font-weight:400;line-height:1;transform:rotate(0deg);transform-origin:center;transition:transform .2s ease}
 .section-toggle.open .section-chevron{transform:rotate(90deg)}
 .section-toggle:hover,
@@ -2474,7 +2788,7 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .sketch-card{min-width:0;padding:0}
 .sketch-frame{position:relative;aspect-ratio:1/1;width:100%;overflow:hidden;background:rgba(255,255,255,.35)}
 .sketch-frame iframe{position:absolute;inset:0 auto auto 0;display:block;width:640px;height:640px;max-width:none;border:0;transform:scale(var(--sketch-scale,1));transform-origin:top left}
-.sketch-placeholder{position:relative;display:block;width:100%;height:100%;padding:0;border:0;background:rgba(255,255,255,.35);color:#fff;font:600 .85rem 'Syne',sans-serif;cursor:pointer;overflow:hidden}
+.sketch-placeholder{position:relative;display:block;width:100%;height:100%;padding:0;border:0;background:rgba(255,255,255,.35);color:#fff;font:600 .85rem 'Syne',sans-serif;cursor:url("${xpPointer}") 10 4,pointer;overflow:hidden}
 .sketch-preview{display:block;width:100%;height:100%;object-fit:cover;transition:transform .2s ease,filter .2s ease}
 .sketch-play-label{position:absolute;inset:50% auto auto 50%;translate:-50% -50%;padding:.35rem .65rem;border-radius:999px;background:rgba(0,0,0,.7);color:#fff}
 .sketch-placeholder:hover .sketch-preview{transform:scale(1.025);filter:brightness(.85)}
@@ -2496,12 +2810,12 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .music-flow-shell.is-compact .coverflow-arrow-right{right:2px}
 .music-flow-shell.is-compact .coverflow-chevron{width:9px;height:15px}
 .music-coverflow{--coverflow-clip:58px;position:relative;isolation:isolate;overflow:hidden;min-height:310px;background:transparent}
-.coverflow-track{display:flex;align-items:center;gap:0;height:310px;padding:30px calc(50% - clamp(72px,13.5vw,105px)) 20px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;clip-path:inset(0 var(--coverflow-clip));perspective:900px;scrollbar-width:none}
+.coverflow-track{display:flex;align-items:center;gap:0;height:310px;padding:30px calc(50% - clamp(72px,13.5vw,105px)) 20px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:none;scroll-behavior:auto;overscroll-behavior-x:contain;clip-path:inset(0 var(--coverflow-clip));perspective:900px;scrollbar-width:none}
 .coverflow-track::-webkit-scrollbar{display:none}
-.coverflow-card{position:relative;z-index:1;display:flex;flex:0 0 clamp(145px,27vw,210px);min-width:0;margin-inline:-18px;flex-direction:column;align-items:center;gap:.7rem;padding:0;border:0;background:transparent;color:#111;font:600 .72rem/1.25 'Syne',sans-serif;cursor:pointer;scroll-snap-align:center;transform-style:preserve-3d;transition:opacity .08s linear}
+.coverflow-card{position:relative;z-index:1;display:flex;flex:0 0 clamp(145px,27vw,210px);min-width:0;margin-inline:-18px;flex-direction:column;align-items:center;gap:.7rem;padding:0;border:0;background:transparent;color:#111;font:600 .72rem/1.25 'Syne',sans-serif;cursor:url("${xpPointer}") 10 4,pointer;scroll-snap-align:center;transform-style:preserve-3d;transition:opacity .08s linear}
 .coverflow-card.is-left{transform:translateX(28%) rotateY(52deg) scale(.8);transform-origin:right center;opacity:.76}
 .coverflow-card.is-right{transform:translateX(-28%) rotateY(-52deg) scale(.8);transform-origin:left center;opacity:.76}
-.coverflow-card.is-selected{z-index:2;margin-inline:0;transform:translateY(-4px) scale(1);opacity:1}
+.coverflow-card.is-selected{z-index:2;transform:translateY(-4px) scale(1);opacity:1}
 .coverflow-card:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:3px}
 .coverflow-art{position:relative;display:block;width:100%;aspect-ratio:1;overflow:hidden;background:#20242a;box-shadow:0 12px 22px rgba(0,0,0,.58),0 2px 0 rgba(255,255,255,.3);transition:box-shadow .35s ease}
 .coverflow-art::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.2),transparent 24%,transparent 70%,rgba(255,255,255,.06));pointer-events:none}
@@ -2518,17 +2832,17 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .coverflow-art-local-album .coverflow-generated-cover{color:#fff;text-shadow:0 1px 12px rgba(0,0,0,.32)}
 .coverflow-title{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;opacity:0;visibility:hidden;transition:opacity .18s ease}
 .coverflow-card.is-selected .coverflow-title{opacity:1;visibility:visible}
-.coverflow-arrow{position:absolute;z-index:50;top:50%;translate:0 -50%;display:grid;width:38px;height:54px;padding:0;border:2px solid;border-color:#fff #486a8b #486a8b #fff;border-radius:0;place-items:center;background:linear-gradient(135deg,#eaf5ff 0,#b8d5ee 48%,#8fb4d4 100%);color:#294d6b;box-shadow:1px 1px 0 #274965,-1px -1px 0 #cce3f5;cursor:pointer;transition:background .15s ease,transform .15s ease}
+.coverflow-arrow{position:absolute;z-index:50;top:50%;translate:0 -50%;display:grid;width:38px;height:54px;padding:0;border:2px solid;border-color:#fff #486a8b #486a8b #fff;border-radius:0;place-items:center;background:#b8d5ee;color:#294d6b;box-shadow:1px 1px 0 #274965,-1px -1px 0 #cce3f5;cursor:url("${xpPointer}") 10 4,pointer;transition:background .15s ease,transform .15s ease}
 .coverflow-chevron{position:absolute;top:50%;left:50%;display:block;width:12px;height:20px;transform:translate(-50%,-50%);overflow:visible}
-.coverflow-arrow:hover{background:linear-gradient(135deg,#fff 0,#cbe5f8 48%,#9fc5e3 100%);transform:scale(1.04)}
-.coverflow-arrow:active{border-color:#486a8b #fff #fff #486a8b;background:linear-gradient(135deg,#87aac8,#bdd8ed);box-shadow:inset 1px 1px 1px rgba(31,65,92,.35)}
+.coverflow-arrow:hover{background:#cbe5f8;transform:scale(1.04)}
+.coverflow-arrow:active{border-color:#486a8b #fff #fff #486a8b;background:#9dbed8;box-shadow:inset 1px 1px 1px rgba(31,65,92,.35)}
 .coverflow-arrow:focus-visible{outline:2px solid #294d6b;outline-offset:3px}
 .coverflow-arrow-left{left:10px}
 .coverflow-arrow-right{right:10px}
 .music-flow-details{padding:.25rem .1rem 0}
 .item{padding:.25rem 0}
 .item-branded{padding:.4rem 0}
-.item-button{width:100%;padding:0;border:0;margin:0;background:none;text-align:left;font-size:1.05rem;display:flex;flex-direction:column;gap:.25rem;cursor:pointer;transition:color .15s ease;color:#111;font-family:'Syne', sans-serif}
+.item-button{width:100%;padding:0;border:0;margin:0;background:none;text-align:left;font-size:1.05rem;display:flex;flex-direction:column;gap:.25rem;cursor:url("${xpPointer}") 10 4,pointer;transition:color .15s ease;color:#111;font-family:'Syne', sans-serif}
 .item-showcase{position:relative;padding:0;border:0}
 .item-showcase::after{content:"";position:absolute;z-index:1;right:0;left:0;height:10px;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='10' viewBox='0 0 48 10'%3E%3Cg fill='%23566b7a' fill-opacity='.42'%3E%3Ccircle cx='2' cy='5' r='1'/%3E%3Ccircle cx='8' cy='3' r='1'/%3E%3Ccircle cx='14' cy='2' r='1'/%3E%3Ccircle cx='20' cy='3' r='1'/%3E%3Ccircle cx='26' cy='5' r='1'/%3E%3Ccircle cx='32' cy='7' r='1'/%3E%3Ccircle cx='38' cy='8' r='1'/%3E%3Ccircle cx='44' cy='7' r='1'/%3E%3C/g%3E%3C/svg%3E");background-position:left center;background-repeat:repeat-x}
 .item-showcase::after{bottom:-5px}
@@ -2536,23 +2850,17 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .item-showcase-row{display:grid;grid-template-columns:minmax(220px,1fr) minmax(300px,400px);gap:clamp(1rem,2.4vw,2.75rem);height:324px;padding:.75rem 0;align-items:center;justify-content:space-between}
 .item-showcase .item-button{position:relative;display:flex;height:100%;min-height:0;padding:1rem 0 3.75rem;justify-content:center}
 .item-showcase-copy{display:flex;min-width:0;flex-direction:column;gap:.45rem;padding-left:clamp(.25rem,1vw,1rem)}
-.item-showcase .item-heading-row{align-items:flex-start}
+.item-showcase .item-heading-row{align-items:center}
+.item-showcase .item-timeframe{display:inline-flex;align-items:center;align-self:flex-start;min-height:1.74rem}
 .item-showcase .item-title{align-items:center;font-size:1.3rem;line-height:1.2}
-.item-showcase .item-chevron{position:absolute;z-index:2;bottom:.85rem;left:.85rem;width:32px;height:32px;border:2px solid;border-color:#fff #486a8b #486a8b #fff;border-radius:0;background:linear-gradient(135deg,#eaf5ff 0,#b8d5ee 48%,#8fb4d4 100%);color:#294d6b;font-family:Tahoma,'Segoe UI',sans-serif;font-size:1rem;font-weight:700;box-shadow:1px 1px 0 #274965,-1px -1px 0 #cce3f5}
-.item-showcase .item-button:hover .item-chevron{background:linear-gradient(135deg,#fff 0,#cbe5f8 48%,#9fc5e3 100%)}
-.item-showcase .item-button:active .item-chevron{border-color:#486a8b #fff #fff #486a8b;background:linear-gradient(135deg,#87aac8,#bdd8ed);box-shadow:inset 1px 1px 1px rgba(31,65,92,.35)}
-.item-showcase .project-logo-employer img{width:30px;height:30px;margin:0}
-.item-showcase .project-logo-school img{width:42px;height:42px;margin:0}
-.item-showcase .project-logo-employer-mercor img{width:26px;height:26px;margin:2px}
+.item-showcase .item-chevron{position:absolute;z-index:2;bottom:.85rem;left:.85rem;width:32px;height:32px;border:2px solid;border-color:#fff #486a8b #486a8b #fff;border-radius:0;background:#b8d5ee;color:#294d6b;font-family:Tahoma,'Segoe UI',sans-serif;font-size:1rem;font-weight:700;box-shadow:1px 1px 0 #274965,-1px -1px 0 #cce3f5}
+.item-showcase .item-button:hover .item-chevron{background:#cbe5f8}
+.item-showcase .item-button:active .item-chevron{border-color:#486a8b #fff #fff #486a8b;background:#9dbed8;box-shadow:inset 1px 1px 1px rgba(31,65,92,.35)}
 .item-showcase.item-employer .item-title,
 .item-showcase.item-work .item-title,
 .item-showcase.item-school .item-title,
 .item-showcase.item-research .item-title,
 .item-showcase.item-project .item-title{font-size:1.45rem}
-.item-showcase.item-employer .project-logo-employer img{width:42px;height:42px;margin:0}
-.item-showcase.item-employer .project-logo-employer-mercor img{width:36px;height:36px;margin:3px 6px 3px 0}
-.item-showcase.item-employer .project-logo-employer-jujube img{margin-left:-4px;margin-right:4px}
-.item-showcase .project-logo-school-nyu img{margin-left:-8px}
 .item-showcase.item-project .project-logo-pixelcam{width:auto;font-size:2.2rem}
 .item-showcase.item-project .project-logo-eterna{width:auto;height:1.15rem}
 .item-showcase.item-project .project-logo-tmlne{--dot-size:3px;--dot-gap:.75px;gap:4px}
@@ -2591,12 +2899,13 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .item-expandable.active .item-chevron{transform:rotate(90deg)}
 .project-logo{display:inline-flex;align-items:center}
 .project-logo-school{gap:.4rem}
-.project-logo-school img{display:block;width:22px;height:22px;object-fit:contain;flex:0 0 auto}
+.project-logo-school img{display:block;width:.75em;height:.75em;object-fit:contain;flex:0 0 auto}
 .project-logo-school-copy{display:flex;flex-direction:column;align-items:flex-start}
 .project-title-subtitle{font-size:.9em;font-weight:500}
 .project-logo-employer{gap:.4rem}
-.project-logo-employer img{display:block;width:22px;height:22px;object-fit:contain;flex:0 0 auto}
-.project-logo-employer-mercor img{width:16px;height:16px;margin:3px}
+.project-logo-employer img{display:block;width:.75em;height:.75em;object-fit:contain;flex:0 0 auto}
+.project-logo-employer-blublu img,.project-logo-employer-jujube img{width:1.2em;height:1.2em}
+.project-logo-employer-mercor img{margin:0}
 .project-logo-pixelcam{width:60px;font-family:'Pixelcam Logo',monospace;font-size:.95rem;font-weight:400;line-height:1;letter-spacing:0;text-transform:uppercase}
 .project-logo-eterna{display:block;width:60px;height:auto;aspect-ratio:925/114;background:currentColor;-webkit-mask:var(--eterna-logo) center/contain no-repeat;mask:var(--eterna-logo) center/contain no-repeat;transition:background-color .15s ease}
 .project-logo-tmlne{--dot-size:1.5px;--dot-gap:.5px;gap:3px}
@@ -2620,7 +2929,7 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .course-groups{min-width:0;margin:.75rem 0;display:grid;gap:.35rem}
 .course-group{width:100%;min-width:0;max-width:100%;border-top:1px solid rgba(17,17,17,.15)}
 .course-group:last-child{border-bottom:1px solid rgba(17,17,17,.15)}
-.course-group summary{padding:.55rem 0;font-weight:600;cursor:pointer;list-style-position:inside}
+.course-group summary{padding:.55rem 0;font-weight:600;cursor:url("${xpPointer}") 10 4,pointer;list-style-position:inside}
 .course-group-content{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:0 0 .65rem 1.1rem}
 .course-group-content p{margin:0 0 .5rem;color:#444}
 .course-group-content ul{margin:0;padding-left:1.25rem;color:#333}
@@ -2632,7 +2941,7 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .stl-gallery-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:.8rem}
 .stl-gallery-heading h4{margin:0;font-size:1rem}
 .stl-gallery-heading p{margin:.2rem 0 0;color:#68727d;font-size:.72rem}
-.stl-upload-button{display:inline-flex;flex:0 0 auto;align-items:center;padding:.4rem .72rem;border:1px solid rgba(17,17,17,.22);border-radius:999px;background:rgba(255,255,255,.65);color:#303a44;font-size:.72rem;font-weight:700;cursor:pointer}
+.stl-upload-button{display:inline-flex;flex:0 0 auto;align-items:center;padding:.4rem .72rem;border:1px solid rgba(17,17,17,.22);border-radius:999px;background:rgba(255,255,255,.65);color:#303a44;font-size:.72rem;font-weight:700;cursor:url("${xpPointer}") 10 4,pointer}
 .stl-upload-button:hover{border-color:#303a44}
 .stl-upload-button:focus-within{outline:2px solid rgba(60,118,255,.55);outline-offset:2px}
 .stl-upload-button input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -2645,7 +2954,7 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
 .stl-coverflow{position:relative;isolation:isolate;min-height:190px;margin-top:.55rem;overflow:hidden}
 .stl-coverflow-track{display:flex;height:190px;align-items:center;gap:clamp(.35rem,1.5vw,.8rem);padding:18px calc(50% - 62px) 14px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;perspective:800px;scrollbar-width:none}
 .stl-coverflow-track::-webkit-scrollbar{display:none}
-.stl-coverflow-card{display:flex;flex:0 0 124px;min-width:0;flex-direction:column;align-items:center;gap:.45rem;padding:0;border:0;background:transparent;color:#303a44;font:700 .68rem/1.2 'Syne',sans-serif;cursor:pointer;scroll-snap-align:center;transform-style:preserve-3d;transition:transform .25s ease,opacity .25s ease}
+.stl-coverflow-card{display:flex;flex:0 0 124px;min-width:0;flex-direction:column;align-items:center;gap:.45rem;padding:0;border:0;background:transparent;color:#303a44;font:700 .68rem/1.2 'Syne',sans-serif;cursor:url("${xpPointer}") 10 4,pointer;scroll-snap-align:center;transform-style:preserve-3d;transition:transform .25s ease,opacity .25s ease}
 .stl-coverflow-card.is-left{transform:translateX(9%) rotateY(46deg) scale(.8);transform-origin:right center;opacity:.65}
 .stl-coverflow-card.is-right{transform:translateX(-9%) rotateY(-46deg) scale(.8);transform-origin:left center;opacity:.65}
 .stl-coverflow-card.is-selected{z-index:2;transform:translateY(-3px);opacity:1}
@@ -2703,11 +3012,15 @@ a,button,[role="button"],summary{cursor:url("${xpPointer}") 7 1,pointer}
   .sidebar{padding:1rem}
   .content{padding-top:1rem}
   .name{margin-bottom:.5rem;font-size:1.7rem}
-  .profile-image{width:min(100%,22vh);margin-bottom:.5rem}
+  .profile-content{width:min(100%,220px,22vh)}
+  .profile-image{margin-bottom:.5rem}
   .bio{font-size:.82rem;line-height:1.35}
   .sidebar-contact{gap:0;margin-top:.6rem}
-  .sidebar-contact h2{margin-bottom:.1rem;font-size:.9rem}
   .sidebar-contact a{font-size:.75rem;line-height:1.25}
+}
+@media (min-width:901px){
+  .sidebar{display:flex;flex-direction:column;height:calc(100% - var(--music-player-height));padding-block:1rem}
+  .profile-content{flex-shrink:0;margin-block:auto}
 }
 /* Remove dark spots (ensure consistent background) */
 header, html, body, #root { background: transparent !important; box-shadow: none !important; }

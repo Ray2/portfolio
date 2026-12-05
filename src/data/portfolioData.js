@@ -774,6 +774,7 @@ export const portfolioData = {
     },
     {
       title: "Creative Coding",
+      hidden: true,
       items: [
         {
           id: "creative-coding-sketch-1",
@@ -1201,31 +1202,6 @@ export const portfolioData = {
       title: "Music",
       items: [
         {
-          id: "soundcloud-amoeba",
-          title: "AMOEBA [raw]「2020-2021」⟨sliced⟩",
-          coverFlowStart: true,
-          cover: amoebaCover,
-          description:
-            "Playlist of experimental electronic sketches produced throughout the AMOEBA sessions.",
-          media: [
-            {
-              type: "soundcloud",
-              title: "SoundCloud – AMOEBA Playlist",
-              src: "https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/playlists/soundcloud%253Aplaylists%253A2039241729&color=%231f1a1a&auto_play=false&hide_related=false&show_comments=true&show_user=true&show_reposts=false&show_teaser=true",
-              artistUrl: "https://soundcloud.com/raymuzic",
-              artistLabel: "Ray",
-              playlistUrl: "https://soundcloud.com/raymuzic/sets/amoeba",
-              playlistLabel: "AMOEBA [raw]「2020-2021」⟨sliced⟩",
-            },
-          ],
-          links: [
-            {
-              label: "Ray on SoundCloud",
-              url: "https://soundcloud.com/raymuzic",
-            },
-          ],
-        },
-        {
           id: "soundcloud-singles",
           title: "Singles",
           coverStyle: "singles",
@@ -1356,7 +1332,11 @@ export const portfolioData = {
             },
           ],
         },
-        ...localMusicAlbums,
+        ...localMusicAlbums.map((album) =>
+          album.id === "local-album-ray-amoeba-raw-2020-2021-sliced-"
+            ? { ...album, cover: album.cover || amoebaCover }
+            : album
+        ),
       ],
     },
   ],

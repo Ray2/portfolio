@@ -184,10 +184,12 @@ export const localMusicAlbums = [
       }
     ],
     "links": [],
-    "playbackEnabled": false
+    "playbackEnabled": false,
+    "cover": "/album-art/local-album-ray-2023-ep.webp"
   },
   {
     "id": "local-album-ray-amoeba-raw-2020-2021-sliced-",
+    "coverFlowStart": true,
     "title": "AMOEBA [raw]「2020–2021」⟨sliced⟩",
     "coverStyle": "local-album",
     "coverHue": 281,
@@ -495,7 +497,8 @@ export const localMusicAlbums = [
       }
     ],
     "links": [],
-    "playbackEnabled": false
+    "playbackEnabled": false,
+    "cover": "/album-art/local-album-ray-ego-death-2025.webp"
   },
   {
     "id": "local-album-ray-return-2026",
@@ -590,7 +593,8 @@ export const localMusicAlbums = [
       }
     ],
     "links": [],
-    "playbackEnabled": false
+    "playbackEnabled": false,
+    "cover": "/album-art/local-album-ray-return-2026.webp"
   },
   {
     "id": "local-album-ray-unreleased-singles",
@@ -697,7 +701,8 @@ export const localMusicAlbums = [
       }
     ],
     "links": [],
-    "playbackEnabled": false
+    "playbackEnabled": false,
+    "cover": "/album-art/local-album-ray-unreleased-singles.webp"
   },
   {
     "id": "local-album-ray-2016-2018",
@@ -761,7 +766,8 @@ export const localMusicAlbums = [
         "src": "https://audio.inanimate.space/ray%20singles%20(released)/You%20Said%20FINAL%20MASTER%20(1).mp3"
       }
     ],
-    "links": []
+    "links": [],
+    "cover": "/album-art/local-album-ray-singles-released-.webp"
   },
   {
     "id": "local-album-skulpt-the-album",
@@ -832,7 +838,8 @@ export const localMusicAlbums = [
       }
     ],
     "links": [],
-    "playbackEnabled": false
+    "playbackEnabled": false,
+    "cover": "/album-art/local-album-skulpt-the-album.webp"
   },
   {
     "id": "local-album-skulpt-the-album-remixes-",
@@ -895,7 +902,8 @@ export const localMusicAlbums = [
       }
     ],
     "links": [],
-    "playbackEnabled": false
+    "playbackEnabled": false,
+    "cover": "/album-art/local-album-skulpt-the-album-remixes-.webp"
   },
   {
     "id": "local-album-twolittlestrawberries-album-0",
